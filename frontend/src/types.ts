@@ -6,6 +6,7 @@ export type JobStatus =
   | "paused"
   | "action_required"
   | "completed"
+  | "canceled"
   | "failed";
 
 export interface SearchFilters {

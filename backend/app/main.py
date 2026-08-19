@@ -21,6 +21,7 @@ from .models import (
     HealthResponse,
     JobCreate,
     JobSnapshot,
+    JobStatus,
 )
 from .security import require_api_key
 
@@ -153,6 +154,21 @@ async def ui_resume_job(job_id: str) -> JobSnapshot:
     return runner.resume(job_id)
 
 
+@app.post("/api/ui/jobs/{job_id}/cancel", response_model=JobSnapshot)
+async def ui_cancel_job(job_id: str) -> JobSnapshot:
+    job = get_job_or_404(job_id)
+    if job.status not in {
+        JobStatus.QUEUED,
+        JobStatus.RUNNING,
+        JobStatus.PAUSED,
+        JobStatus.ACTION_REQUIRED,
+    }:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Задание уже завершено")
+    canceled = await runner.cancel(job_id)
+    browser_launcher.close()
+    return canceled
+
+
 @app.get("/api/ui/jobs/{job_id}/results", response_model=list[CompanyRecord])
 def ui_results(job_id: str) -> list[CompanyRecord]:
     get_job_or_404(job_id)
@@ -172,6 +188,25 @@ def ui_export(job_id: str) -> FileResponse:
 )
 async def crm_create_job(payload: JobCreate) -> JobSnapshot:
     return create_and_schedule(payload)
+
+
+@app.post(
+    "/api/v1/jobs/{job_id}/cancel",
+    response_model=JobSnapshot,
+    dependencies=[Depends(require_api_key)],
+)
+async def crm_cancel_job(job_id: str) -> JobSnapshot:
+    job = get_job_or_404(job_id)
+    if job.status not in {
+        JobStatus.QUEUED,
+        JobStatus.RUNNING,
+        JobStatus.PAUSED,
+        JobStatus.ACTION_REQUIRED,
+    }:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Задание уже завершено")
+    canceled = await runner.cancel(job_id)
+    browser_launcher.close()
+    return canceled
 
 
 @app.get(

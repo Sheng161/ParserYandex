@@ -23,6 +23,7 @@ class JobStatus(StrEnum):
     PAUSED = "paused"
     ACTION_REQUIRED = "action_required"
     COMPLETED = "completed"
+    CANCELED = "canceled"
     FAILED = "failed"
 
 

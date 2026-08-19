@@ -30,6 +30,7 @@ export const api = {
   getJob: (id: string) => request<JobSnapshot>(`/api/ui/jobs/${id}`),
   pauseJob: (id: string) => request<JobSnapshot>(`/api/ui/jobs/${id}/pause`, { method: "POST" }),
   resumeJob: (id: string) => request<JobSnapshot>(`/api/ui/jobs/${id}/resume`, { method: "POST" }),
+  cancelJob: (id: string) => request<JobSnapshot>(`/api/ui/jobs/${id}/cancel`, { method: "POST" }),
   results: (id: string) => request<CompanyRecord[]>(`/api/ui/jobs/${id}/results`),
   exportUrl: (id: string) => `${API_BASE}/api/ui/jobs/${id}/export.xlsx`,
 };

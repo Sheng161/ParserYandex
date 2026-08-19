@@ -61,6 +61,24 @@ class JobRunner:
             message="Задание продолжено",
         )
 
+    async def cancel(self, job_id: str) -> JobSnapshot:
+        task = self.tasks.get(job_id)
+        if task and not task.done():
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+        event = self.run_events.pop(job_id, None)
+        if event:
+            event.set()
+        self.tasks.pop(job_id, None)
+        return self.database.update_job(
+            job_id,
+            status=JobStatus.CANCELED,
+            message="Сбор отменён. Chromium освобождён",
+        )
+
     async def _run(self, job_id: str, payload: JobCreate) -> None:
         self.database.update_job(
             job_id,

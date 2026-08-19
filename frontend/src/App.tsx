@@ -14,6 +14,7 @@ import {
   RefreshCw,
   ScanSearch,
   Settings2,
+  Square,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
@@ -59,6 +60,7 @@ const statusLabels: Record<JobStatus, string> = {
   paused: "Пауза",
   action_required: "Нужно действие",
   completed: "Завершено",
+  canceled: "Отменено",
   failed: "Ошибка",
 };
 
@@ -116,6 +118,7 @@ export default function App() {
   const [visibleResults, setVisibleResults] = useState(100);
   const [busy, setBusy] = useState(false);
   const [browserBusy, setBrowserBusy] = useState(false);
+  const [cancelBusy, setCancelBusy] = useState(false);
   const [browserMessage, setBrowserMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -197,6 +200,21 @@ export default function App() {
       ? await api.resumeJob(currentJob.id)
       : await api.pauseJob(currentJob.id);
     setCurrentJob(job);
+  }
+
+  async function cancelJob() {
+    if (!currentJob) return;
+    setCancelBusy(true);
+    setError("");
+    try {
+      const job = await api.cancelJob(currentJob.id);
+      setCurrentJob(job);
+      setJobs((previous) => [job, ...previous.filter((item) => item.id !== job.id)]);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Не удалось отменить сбор");
+    } finally {
+      setCancelBusy(false);
+    }
   }
 
   async function openParserBrowser() {
@@ -315,8 +333,8 @@ export default function App() {
                   </div>
                 </Panel>
 
-                {currentJob && ["queued", "running", "paused", "action_required", "completed", "failed"].includes(currentJob.status) && (
-                  <Panel title={currentJob.status === "completed" ? "Сбор завершён" : "Текущее задание"} caption={currentJob.message}>
+                {currentJob && ["queued", "running", "paused", "action_required", "completed", "canceled", "failed"].includes(currentJob.status) && (
+                  <Panel title={currentJob.status === "completed" ? "Сбор завершён" : currentJob.status === "canceled" ? "Сбор отменён" : "Текущее задание"} caption={currentJob.message}>
                     <div className="progress-head"><StatusBadge status={currentJob.status} /><strong>{currentJob.progress}%</strong></div>
                     <div className="progress-track"><span style={{ width: `${currentJob.progress}%` }} /></div>
                     <div className="stats-grid">
@@ -327,6 +345,7 @@ export default function App() {
                     </div>
                     <div className="progress-actions">
                       {["running", "paused", "action_required"].includes(currentJob.status) && <button type="button" className="secondary-button" onClick={() => void togglePause()}>{currentJob.status === "running" ? <><Pause size={16} />Пауза</> : <><Play size={16} />Продолжить</>}</button>}
+                      {["queued", "running", "paused", "action_required"].includes(currentJob.status) && <button type="button" className="danger-button" disabled={cancelBusy} onClick={() => void cancelJob()}><Square size={15} />{cancelBusy ? "Отменяем…" : "Отменить сбор"}</button>}
                       {currentJob.status === "completed" && <button type="button" className="primary-button compact" onClick={() => void loadResults(currentJob)}><ListFilter size={16} />Открыть результаты</button>}
                     </div>
                   </Panel>
@@ -343,7 +362,7 @@ export default function App() {
                     <div><dt>Главный фильтр</dt><dd>{form.filters.no_site ? "Нет сайта" : "Любые"}{form.filters.require_phone ? " + телефон" : ""}</dd></div>
                   </dl>
                   <div className="lead-estimate"><strong>≈ {expectedLeads}</strong><span>ожидаемых целевых лидов</span></div>
-                  <button className="primary-button" disabled={busy || currentJob?.status === "running"} type="submit"><Play size={17} />{busy ? "Запускаем…" : "Запустить сбор"}</button>
+                  <button className="primary-button" disabled={busy || (currentJob ? ["queued", "running", "paused", "action_required"].includes(currentJob.status) : false)} type="submit"><Play size={17} />{busy ? "Запускаем…" : "Запустить сбор"}</button>
                 </Panel>
               </aside>
             </form>

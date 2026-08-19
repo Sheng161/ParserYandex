@@ -129,7 +129,7 @@ input[type="range"] { width: 100%; accent-color: #27a879; }
 .lead-estimate strong, .lead-estimate span { display: block; }
 .lead-estimate strong { color: #13795b; font-size: 25px; letter-spacing: -.035em; }
 .lead-estimate span { margin-top: 2px; color: #66776e; font-size: 12px; }
-.primary-button, .secondary-button {
+.primary-button, .secondary-button, .danger-button {
   border-radius: 10px;
   padding: 10px 13px;
   display: inline-flex;
@@ -144,6 +144,8 @@ input[type="range"] { width: 100%; accent-color: #27a879; }
 .primary-button.compact { width: auto; margin-top: 0; padding: 9px 12px; }
 .secondary-button { border: 1px solid #d7dde4; color: #344054; background: #fff; }
 .secondary-button:hover { background: #f7f8fa; }
+.danger-button { border: 1px solid #efb6b6; color: #a52e2e; background: #fff7f7; }
+.danger-button:hover { background: #fdecec; }
 
 .progress-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .progress-track { height: 8px; margin-top: 12px; overflow: hidden; border-radius: 999px; background: #e6e9ee; }
@@ -153,7 +155,7 @@ input[type="range"] { width: 100%; accent-color: #27a879; }
 .stats-grid strong, .stats-grid small { display: block; }
 .stats-grid strong { font-size: 15px; }
 .stats-grid small { margin-top: 3px; color: #7b8592; font-size: 11px; }
-.progress-actions { margin-top: 13px; display: flex; justify-content: flex-end; }
+.progress-actions { margin-top: 13px; display: flex; justify-content: flex-end; gap: 8px; }
 
 .status { padding: 5px 9px; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; white-space: nowrap; color: #526070; background: #edf0f3; font-size: 12px; font-weight: 600; }
 .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -161,6 +163,7 @@ input[type="range"] { width: 100%; accent-color: #27a879; }
 .status-running, .status-queued { color: #2b65a7; background: #eaf2fb; }
 .status-paused, .status-action_required { color: #9a6415; background: #fff4dc; }
 .status-failed { color: #ae3a3a; background: #fdecec; }
+.status-canceled { color: #687281; background: #edf0f3; }
 .error-banner { margin-bottom: 16px; padding: 12px 14px; display: flex; justify-content: space-between; gap: 15px; border: 1px solid #f2b8b8; border-radius: 10px; color: #8f2f2f; background: #fff2f2; }
 .error-banner button { border: 0; color: inherit; background: transparent; }
 .info-banner { margin-bottom: 16px; padding: 12px 14px; display: flex; justify-content: space-between; gap: 15px; border: 1px solid #a9d9c0; border-radius: 10px; color: #17633b; background: #effbf4; }
