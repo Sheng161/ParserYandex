@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   History,
   ListFilter,
+  MonitorUp,
   Pause,
   Play,
   PlusCircle,
@@ -114,6 +115,8 @@ export default function App() {
   const [results, setResults] = useState<CompanyRecord[]>([]);
   const [visibleResults, setVisibleResults] = useState(100);
   const [busy, setBusy] = useState(false);
+  const [browserBusy, setBrowserBusy] = useState(false);
+  const [browserMessage, setBrowserMessage] = useState("");
   const [error, setError] = useState("");
 
   const expectedLeads = useMemo(() => {
@@ -195,6 +198,20 @@ export default function App() {
     setCurrentJob(job);
   }
 
+  async function openParserBrowser() {
+    setBrowserBusy(true);
+    setBrowserMessage("");
+    setError("");
+    try {
+      const response = await api.openBrowser();
+      setBrowserMessage(`${response.message}. После входа в Яндекс закройте окно перед запуском сбора.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Не удалось открыть Chromium");
+    } finally {
+      setBrowserBusy(false);
+    }
+  }
+
   function updateFilter<Key extends keyof JobCreate["filters"]>(key: Key, value: JobCreate["filters"][Key]) {
     setForm((previous) => ({
       ...previous,
@@ -233,13 +250,25 @@ export default function App() {
       <main className="workspace">
         <header className="topbar">
           <div><h1>{viewCopy[view][0]}</h1><p>{viewCopy[view][1]}</p></div>
-          <button className="secondary-button" onClick={() => { setView("history"); void refreshJobs(); }}>
-            <Activity size={17} /> Заданий: {jobs.length}
-          </button>
+          <div className="topbar-actions">
+            <button
+              className="secondary-button browser-button"
+              disabled={browserBusy || config?.browser_launch_available === false}
+              onClick={() => void openParserBrowser()}
+              title={config?.browser_launch_available === false ? "Запуск программ на вашем ПК недоступен из Vercel" : "Открыть профиль Chromium, используемый парсером"}
+            >
+              <MonitorUp size={17} />
+              {browserBusy ? "Открываем…" : config?.browser_launch_available === false ? "Нужен локальный запуск" : "Открыть Chromium"}
+            </button>
+            <button className="secondary-button jobs-button" onClick={() => { setView("history"); void refreshJobs(); }}>
+              <Activity size={17} /> Заданий: {jobs.length}
+            </button>
+          </div>
         </header>
 
         <div className="content">
           {error && <div className="error-banner">{error}<button onClick={() => setError("")}>Закрыть</button></div>}
+          {browserMessage && <div className="info-banner">{browserMessage}<button onClick={() => setBrowserMessage("")}>Закрыть</button></div>}
 
           {view === "new" && (
             <form className="new-layout" onSubmit={startJob}>

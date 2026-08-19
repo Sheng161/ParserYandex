@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import os
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, status
@@ -8,17 +9,26 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from .browser_launcher import BrowserLauncher
 from .config import ROOT, get_settings
 from .database import Database
 from .exporter import build_workbook
 from .job_runner import JobRunner
-from .models import AppConfig, CompanyRecord, HealthResponse, JobCreate, JobSnapshot
+from .models import (
+    AppConfig,
+    BrowserLaunchResponse,
+    CompanyRecord,
+    HealthResponse,
+    JobCreate,
+    JobSnapshot,
+)
 from .security import require_api_key
 
 
 settings = get_settings()
 database = Database(settings.parser_database_path)
 runner = JobRunner(database, settings)
+browser_launcher = BrowserLauncher(settings.parser_profile_dir / "yandex")
 
 
 @asynccontextmanager
@@ -85,8 +95,20 @@ def ui_config() -> AppConfig:
     return AppConfig(
         demo_mode=settings.parser_demo_mode,
         browser_mode="headless" if settings.parser_headless else "visible",
+        browser_launch_available=not bool(os.getenv("VERCEL")),
         api_key_configured=bool(settings.parser_api_key),
     )
+
+
+@app.post("/api/ui/browser/open", response_model=BrowserLaunchResponse)
+def ui_open_browser() -> BrowserLaunchResponse:
+    try:
+        launch_status, message = browser_launcher.open()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    if launch_status == "unavailable":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=message)
+    return BrowserLaunchResponse(status=launch_status, message=message)
 
 
 @app.get("/api/ui/categories", response_model=list[str])

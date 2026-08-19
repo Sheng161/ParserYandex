@@ -1,4 +1,4 @@
-import type { AppConfig, CompanyRecord, JobCreate, JobSnapshot } from "./types";
+import type { AppConfig, BrowserLaunchResponse, CompanyRecord, JobCreate, JobSnapshot } from "./types";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "";
 
@@ -20,6 +20,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 export const api = {
   config: () => request<AppConfig>("/api/ui/config"),
   categories: () => request<string[]>("/api/ui/categories"),
+  openBrowser: () => request<BrowserLaunchResponse>("/api/ui/browser/open", { method: "POST" }),
   createJob: (payload: JobCreate) =>
     request<JobSnapshot>("/api/ui/jobs", {
       method: "POST",
@@ -32,4 +33,3 @@ export const api = {
   results: (id: string) => request<CompanyRecord[]>(`/api/ui/jobs/${id}/results`),
   exportUrl: (id: string) => `${API_BASE}/api/ui/jobs/${id}/export.xlsx`,
 };
-

@@ -67,6 +67,7 @@ h1, h2, h3, p { margin-top: 0; }
   background: rgba(255,255,255,.88);
   backdrop-filter: blur(14px);
 }
+.topbar-actions { display: flex; align-items: center; gap: 10px; }
 .topbar h1 { margin-bottom: 3px; font-size: 19px; font-weight: 600; letter-spacing: -.025em; }
 .topbar p, .section-heading p { margin-bottom: 0; color: #6f7a89; font-size: 13px; }
 .content { max-width: 1240px; margin: 0 auto; padding: 24px 28px 34px; }
@@ -162,6 +163,8 @@ input[type="range"] { width: 100%; accent-color: #27a879; }
 .status-failed { color: #ae3a3a; background: #fdecec; }
 .error-banner { margin-bottom: 16px; padding: 12px 14px; display: flex; justify-content: space-between; gap: 15px; border: 1px solid #f2b8b8; border-radius: 10px; color: #8f2f2f; background: #fff2f2; }
 .error-banner button { border: 0; color: inherit; background: transparent; }
+.info-banner { margin-bottom: 16px; padding: 12px 14px; display: flex; justify-content: space-between; gap: 15px; border: 1px solid #a9d9c0; border-radius: 10px; color: #17633b; background: #effbf4; }
+.info-banner button { border: 0; color: inherit; background: transparent; }
 
 .section-heading { margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .section-heading h2 { margin-bottom: 4px; font-size: 18px; }
@@ -211,7 +214,8 @@ pre { margin: 0; padding: 15px; overflow-x: auto; border-radius: 11px; color: #d
 
 @media (max-width: 640px) {
   .topbar { padding: 13px 16px; }
-  .topbar .secondary-button { display: none; }
+  .topbar .jobs-button { display: none; }
+  .topbar .browser-button { padding: 9px; font-size: 0; }
   .content { padding: 16px; }
   .panel { padding: 16px; }
   .field-grid, .check-grid, .api-layout { grid-template-columns: 1fr; }
@@ -256,6 +260,7 @@ pre { margin: 0; padding: 15px; overflow-x: auto; border-radius: 11px; color: #d
   .status-paused, .status-action_required { color: #f1c578; background: rgba(208,149,42,.13); }
   .status-failed { color: #ffadad; background: rgba(220,70,70,.13); }
   .error-banner { border-color: #713b3b; color: #ffb2b2; background: #291718; }
+  .info-banner { border-color: #285b43; color: #9fe0bc; background: #13261c; }
   th, td { border-color: #242c36; }
   th { color: #95a0af; background: #0e141c; }
   td small { color: #929eae; }

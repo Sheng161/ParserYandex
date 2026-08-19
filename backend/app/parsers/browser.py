@@ -12,6 +12,7 @@ from ..models import CompanyRecord, JobCreate
 
 SOCIAL_HOSTS = {
     "vk.com": "vk",
+    "vk.ru": "vk",
     "t.me": "telegram",
     "telegram.me": "telegram",
     "instagram.com": "instagram",
@@ -19,6 +20,8 @@ SOCIAL_HOSTS = {
     "youtube.com": "youtube",
     "ok.ru": "ok",
 }
+
+PHONE_PATTERN = re.compile(r"(?:\+?7|8)(?:[\s()\-]*\d){10}")
 
 
 class BrowserCardParser(BaseParser):
@@ -103,7 +106,7 @@ class BrowserCardParser(BaseParser):
             for index in range(count):
                 href = await locator.nth(index).get_attribute("href")
                 if href:
-                    absolute = urljoin(page.url, href)
+                    absolute = self.normalize_search_link(urljoin(page.url, href))
                     if absolute not in links:
                         links.append(absolute)
             if len(links) >= limit:
@@ -130,9 +133,14 @@ class BrowserCardParser(BaseParser):
         rating_text = await self._first_text(page, self.rating_selectors)
         reviews_text = await self._first_text(page, self.reviews_selectors)
         hours = await self._first_text(page, self.hours_selectors)
+        await self._reveal_phone(page)
         phones = await self._attribute_values(page, "a[href^='tel:']", "href", strip_prefix="tel:")
         emails = await self._attribute_values(page, "a[href^='mailto:']", "href", strip_prefix="mailto:")
         all_links = await self._attribute_values(page, "a[href^='http']", "href")
+        if not phones:
+            phones = await self._phone_text_values(page)
+        if not phones:
+            phones = self._phones_from_links(all_links)
         website, socials = self._classify_links(all_links)
         source_id = self._source_id(link, index)
         return CompanyRecord(
@@ -152,6 +160,21 @@ class BrowserCardParser(BaseParser):
             hours=hours,
             map_url=link,
         )
+
+    def normalize_search_link(self, link: str) -> str:
+        return link
+
+    @staticmethod
+    async def _reveal_phone(page) -> None:
+        for label in ("Показать телефон", "Показать номер"):
+            button = page.get_by_role("button", name=re.compile(label, re.IGNORECASE)).first
+            if await button.count() and await button.is_visible():
+                try:
+                    await button.click(timeout=5_000)
+                    await page.wait_for_timeout(400)
+                except Exception:
+                    pass
+                return
 
     async def _check_action_required(self, page) -> None:
         text = (await page.locator("body").inner_text(timeout=15_000)).casefold()
@@ -188,6 +211,29 @@ class BrowserCardParser(BaseParser):
                     values.append(value)
         return values
 
+    @staticmethod
+    async def _phone_text_values(page) -> list[str]:
+        values: list[str] = []
+        locator = page.locator(
+            "[class*='business-contacts-view__phone'], [class*='card-phones-view']"
+        )
+        for index in range(await locator.count()):
+            text = await locator.nth(index).inner_text()
+            for match in PHONE_PATTERN.findall(text):
+                phone = match.strip()
+                if phone not in values:
+                    values.append(phone)
+        return values
+
+    @staticmethod
+    def _phones_from_links(links: list[str]) -> list[str]:
+        phones: list[str] = []
+        for link in links:
+            match = re.search(r"wa\.me/(\d{10,15})", link, re.IGNORECASE)
+            if match and match.group(1) not in phones:
+                phones.append(match.group(1))
+        return phones
+
     def _classify_links(self, links: list[str]) -> tuple[str | None, dict[str, str]]:
         website: str | None = None
         socials: dict[str, str] = {}
@@ -195,6 +241,8 @@ class BrowserCardParser(BaseParser):
             host = link.casefold().split("/", 3)[2] if "/" in link else ""
             social_name = next((name for domain, name in SOCIAL_HOSTS.items() if domain in host), None)
             if social_name:
+                if "/yandex.maps" in link.casefold() or "mapsyandex" in link.casefold():
+                    continue
                 socials.setdefault(social_name, link)
                 continue
             if any(excluded in host for excluded in self.excluded_website_hosts):
@@ -204,7 +252,7 @@ class BrowserCardParser(BaseParser):
 
     @staticmethod
     def _source_id(link: str, fallback: int) -> str:
-        match = re.search(r"/(?:org|firm)/(\d+)", link)
+        match = re.search(r"/(?:org|firm)/(?:[^/]+/)?(\d+)(?:/|$)", link)
         return match.group(1) if match else str(fallback)
 
     @staticmethod
@@ -218,6 +266,5 @@ class BrowserCardParser(BaseParser):
     def _first_integer(value: str | None) -> int | None:
         if not value:
             return None
-        match = re.search(r"[\d\s]+", value)
+        match = re.search(r"\d[\d\s]*", value)
         return int(re.sub(r"\D", "", match.group(0))) if match else None
-
