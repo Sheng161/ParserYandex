@@ -86,11 +86,14 @@ class BrowserCardParser(BaseParser):
             try:
                 await page.goto(self.build_search_url(request), wait_until="domcontentloaded", timeout=60_000)
                 await self._check_action_required(page)
+                await page.wait_for_timeout(2_500)
                 links = await self._collect_links(page, limit)
                 for index, link in enumerate(links[:limit]):
                     await control()
                     await page.goto(link, wait_until="domcontentloaded", timeout=60_000)
                     await self._check_action_required(page)
+                    await page.locator("h1").first.wait_for(state="visible", timeout=15_000)
+                    await page.wait_for_timeout(1_500)
                     try:
                         record = await self._extract_company(page, request, link, index)
                     except PlaywrightTimeoutError:
@@ -106,6 +109,8 @@ class BrowserCardParser(BaseParser):
         links: list[str] = []
         previous_count = -1
         stalled_rounds = 0
+        scroll_container = page.locator(".scroll__container").first
+        has_scroll_container = await scroll_container.count() > 0
         for _ in range(80):
             await self._check_action_required(page)
             locator = page.locator(self.search_link_selector)
@@ -122,8 +127,13 @@ class BrowserCardParser(BaseParser):
             if stalled_rounds >= 8:
                 break
             previous_count = len(links)
-            await page.mouse.wheel(0, 2500)
-            await asyncio.sleep(0.8)
+            if has_scroll_container:
+                await scroll_container.evaluate(
+                    "element => element.scrollBy(0, Math.max(1400, element.clientHeight * 1.8))"
+                )
+            else:
+                await page.mouse.wheel(0, 2500)
+            await asyncio.sleep(1.2)
         return links
 
     async def _extract_company(
