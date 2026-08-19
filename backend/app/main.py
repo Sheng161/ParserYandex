@@ -127,6 +127,7 @@ def categories() -> list[str]:
 
 @app.post("/api/ui/jobs", response_model=JobSnapshot, status_code=status.HTTP_201_CREATED)
 async def ui_create_job(payload: JobCreate) -> JobSnapshot:
+    browser_launcher.close()
     return create_and_schedule(payload)
 
 

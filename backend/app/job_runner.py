@@ -22,6 +22,7 @@ class JobRunner:
         self.settings = settings
         self.tasks: dict[str, asyncio.Task[None]] = {}
         self.run_events: dict[str, asyncio.Event] = {}
+        self.browser_lock = asyncio.Lock()
 
     def schedule(self, job_id: str, payload: JobCreate) -> None:
         active = self.tasks.get(job_id)
@@ -61,6 +62,15 @@ class JobRunner:
         )
 
     async def _run(self, job_id: str, payload: JobCreate) -> None:
+        self.database.update_job(
+            job_id,
+            status=JobStatus.QUEUED,
+            message="Ожидаем свободный Chromium",
+        )
+        async with self.browser_lock:
+            await self._run_with_browser(job_id, payload)
+
+    async def _run_with_browser(self, job_id: str, payload: JobCreate) -> None:
         event = self.run_events.setdefault(job_id, asyncio.Event())
         event.set()
 
@@ -174,4 +184,3 @@ class JobRunner:
         if filters.min_reviews is not None and (company.reviews is None or company.reviews < filters.min_reviews):
             return False
         return True
-

@@ -178,6 +178,7 @@ export default function App() {
   async function startJob(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
+    setBrowserMessage("");
     setError("");
     try {
       const job = await api.createJob(form);

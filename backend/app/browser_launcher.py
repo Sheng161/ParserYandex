@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 from threading import Lock
+import time
 
 
 class BrowserLauncher:
@@ -45,6 +46,29 @@ class BrowserLauncher:
 
             self._process = subprocess.Popen(command, **process_options)  # type: ignore[arg-type]
             return "opened", "Chromium открыт с постоянным профилем парсера"
+
+    def close(self) -> bool:
+        """Close only the Chromium process started by this launcher."""
+        with self._lock:
+            process = self._process
+            if not process or process.poll() is not None:
+                self._process = None
+                return False
+
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=3)
+            self._process = None
+
+        lockfile = self.profile_dir / "lockfile"
+        for _ in range(30):
+            if not lockfile.exists():
+                break
+            time.sleep(0.1)
+        return True
 
     @staticmethod
     def _find_executable() -> Path:

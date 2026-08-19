@@ -71,8 +71,15 @@ class BrowserCardParser(BaseParser):
                     locale="ru-RU",
                 )
             except Exception as exc:  # Playwright reports several platform-specific launch errors.
+                executable = Path(playwright.chromium.executable_path)
+                if executable.exists() and (self.profile_dir / "lockfile").exists():
+                    raise ParserUnavailable(
+                        "Профиль Chromium занят. Закройте окно Chromium парсера и повторите сбор."
+                    ) from exc
+                if executable.exists():
+                    raise ParserUnavailable(f"Не удалось запустить Chromium: {exc}") from exc
                 raise ParserUnavailable(
-                    "Chromium не установлен. Выполните: playwright install chromium"
+                    "Chromium не установлен. Выполните: python -m playwright install chromium"
                 ) from exc
 
             page = context.pages[0] if context.pages else await context.new_page()
