@@ -1,0 +1,14 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+data/
+exports/
+browser_profiles/
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+*.log
+.DS_Store
