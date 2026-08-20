@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     )
 
     parser_api_key: str = ""
-    parser_demo_mode: bool = True
+    parser_demo_mode: bool = False
     parser_headless: bool = False
     parser_host: str = "127.0.0.1"
     parser_port: int = 8000

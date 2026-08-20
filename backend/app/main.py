@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import os
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, status
@@ -8,17 +9,27 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from .browser_launcher import BrowserLauncher
 from .config import ROOT, get_settings
 from .database import Database
 from .exporter import build_workbook
 from .job_runner import JobRunner
-from .models import AppConfig, CompanyRecord, HealthResponse, JobCreate, JobSnapshot
+from .models import (
+    AppConfig,
+    BrowserLaunchResponse,
+    CompanyRecord,
+    HealthResponse,
+    JobCreate,
+    JobSnapshot,
+    JobStatus,
+)
 from .security import require_api_key
 
 
 settings = get_settings()
 database = Database(settings.parser_database_path)
 runner = JobRunner(database, settings)
+browser_launcher = BrowserLauncher(settings.parser_profile_dir / "yandex")
 
 
 @asynccontextmanager
@@ -85,8 +96,20 @@ def ui_config() -> AppConfig:
     return AppConfig(
         demo_mode=settings.parser_demo_mode,
         browser_mode="headless" if settings.parser_headless else "visible",
+        browser_launch_available=not bool(os.getenv("VERCEL")),
         api_key_configured=bool(settings.parser_api_key),
     )
+
+
+@app.post("/api/ui/browser/open", response_model=BrowserLaunchResponse)
+def ui_open_browser() -> BrowserLaunchResponse:
+    try:
+        launch_status, message = browser_launcher.open()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    if launch_status == "unavailable":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=message)
+    return BrowserLaunchResponse(status=launch_status, message=message)
 
 
 @app.get("/api/ui/categories", response_model=list[str])
@@ -105,6 +128,7 @@ def categories() -> list[str]:
 
 @app.post("/api/ui/jobs", response_model=JobSnapshot, status_code=status.HTTP_201_CREATED)
 async def ui_create_job(payload: JobCreate) -> JobSnapshot:
+    browser_launcher.close()
     return create_and_schedule(payload)
 
 
@@ -130,6 +154,21 @@ async def ui_resume_job(job_id: str) -> JobSnapshot:
     return runner.resume(job_id)
 
 
+@app.post("/api/ui/jobs/{job_id}/cancel", response_model=JobSnapshot)
+async def ui_cancel_job(job_id: str) -> JobSnapshot:
+    job = get_job_or_404(job_id)
+    if job.status not in {
+        JobStatus.QUEUED,
+        JobStatus.RUNNING,
+        JobStatus.PAUSED,
+        JobStatus.ACTION_REQUIRED,
+    }:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Задание уже завершено")
+    canceled = await runner.cancel(job_id)
+    browser_launcher.close()
+    return canceled
+
+
 @app.get("/api/ui/jobs/{job_id}/results", response_model=list[CompanyRecord])
 def ui_results(job_id: str) -> list[CompanyRecord]:
     get_job_or_404(job_id)
@@ -149,6 +188,25 @@ def ui_export(job_id: str) -> FileResponse:
 )
 async def crm_create_job(payload: JobCreate) -> JobSnapshot:
     return create_and_schedule(payload)
+
+
+@app.post(
+    "/api/v1/jobs/{job_id}/cancel",
+    response_model=JobSnapshot,
+    dependencies=[Depends(require_api_key)],
+)
+async def crm_cancel_job(job_id: str) -> JobSnapshot:
+    job = get_job_or_404(job_id)
+    if job.status not in {
+        JobStatus.QUEUED,
+        JobStatus.RUNNING,
+        JobStatus.PAUSED,
+        JobStatus.ACTION_REQUIRED,
+    }:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Задание уже завершено")
+    canceled = await runner.cancel(job_id)
+    browser_launcher.close()
+    return canceled
 
 
 @app.get(

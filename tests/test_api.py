@@ -63,3 +63,34 @@ def test_demo_job_runs_and_exports_excel(tmp_path: Path, monkeypatch) -> None:
         exported = client.get(f"/api/ui/jobs/{job_id}/export.xlsx")
         assert exported.status_code == 200
         assert exported.content.startswith(b"PK")
+
+
+def test_running_job_can_be_canceled(tmp_path: Path, monkeypatch) -> None:
+    settings = Settings(
+        parser_demo_mode=True,
+        parser_database_path=tmp_path / "cancel.db",
+        parser_export_dir=tmp_path / "exports",
+        parser_profile_dir=tmp_path / "profiles",
+    )
+    database = Database(settings.parser_database_path)
+    runner = JobRunner(database, settings)
+    monkeypatch.setattr(main_module, "settings", settings)
+    monkeypatch.setattr(main_module, "database", database)
+    monkeypatch.setattr(main_module, "runner", runner)
+
+    payload = {
+        "source": "yandex",
+        "city": "Москва",
+        "category": "Рестораны",
+        "limit": 5000,
+        "filters": {"no_site": False, "require_phone": False},
+    }
+
+    with TestClient(main_module.app) as client:
+        created = client.post("/api/ui/jobs", json=payload)
+        job_id = created.json()["id"]
+        canceled = client.post(f"/api/ui/jobs/{job_id}/cancel")
+
+        assert canceled.status_code == 200
+        assert canceled.json()["status"] == JobStatus.CANCELED
+        assert "Chromium освобождён" in canceled.json()["message"]

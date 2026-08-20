@@ -6,6 +6,7 @@ export type JobStatus =
   | "paused"
   | "action_required"
   | "completed"
+  | "canceled"
   | "failed";
 
 export interface SearchFilters {
@@ -63,7 +64,12 @@ export interface CompanyRecord {
 export interface AppConfig {
   demo_mode: boolean;
   browser_mode: string;
+  browser_launch_available: boolean;
   api_key_configured: boolean;
   storage: string;
 }
 
+export interface BrowserLaunchResponse {
+  status: "opened" | "already_open";
+  message: string;
+}

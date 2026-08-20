@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from urllib.parse import quote
 
 from .browser import BrowserCardParser
@@ -29,3 +30,6 @@ class YandexBrowserParser(BrowserCardParser):
         query = quote(f"{request.city} {request.category}")
         return f"https://yandex.ru/maps/?text={query}"
 
+    def normalize_search_link(self, link: str) -> str:
+        match = re.search(r"(https://yandex\.ru/maps/org/[^/?#]+/\d+)", link)
+        return f"{match.group(1)}/" if match else link.split("?", 1)[0]

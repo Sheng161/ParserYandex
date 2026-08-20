@@ -22,6 +22,7 @@ class JobRunner:
         self.settings = settings
         self.tasks: dict[str, asyncio.Task[None]] = {}
         self.run_events: dict[str, asyncio.Event] = {}
+        self.browser_lock = asyncio.Lock()
 
     def schedule(self, job_id: str, payload: JobCreate) -> None:
         active = self.tasks.get(job_id)
@@ -60,7 +61,34 @@ class JobRunner:
             message="Задание продолжено",
         )
 
+    async def cancel(self, job_id: str) -> JobSnapshot:
+        task = self.tasks.get(job_id)
+        if task and not task.done():
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+        event = self.run_events.pop(job_id, None)
+        if event:
+            event.set()
+        self.tasks.pop(job_id, None)
+        return self.database.update_job(
+            job_id,
+            status=JobStatus.CANCELED,
+            message="Сбор отменён. Chromium освобождён",
+        )
+
     async def _run(self, job_id: str, payload: JobCreate) -> None:
+        self.database.update_job(
+            job_id,
+            status=JobStatus.QUEUED,
+            message="Ожидаем свободный Chromium",
+        )
+        async with self.browser_lock:
+            await self._run_with_browser(job_id, payload)
+
+    async def _run_with_browser(self, job_id: str, payload: JobCreate) -> None:
         event = self.run_events.setdefault(job_id, asyncio.Event())
         event.set()
 
@@ -174,4 +202,3 @@ class JobRunner:
         if filters.min_reviews is not None and (company.reviews is None or company.reviews < filters.min_reviews):
             return False
         return True
-

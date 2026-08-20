@@ -23,6 +23,7 @@ class JobStatus(StrEnum):
     PAUSED = "paused"
     ACTION_REQUIRED = "action_required"
     COMPLETED = "completed"
+    CANCELED = "canceled"
     FAILED = "failed"
 
 
@@ -100,12 +101,17 @@ class CompanyRecord(BaseModel):
 class AppConfig(BaseModel):
     demo_mode: bool
     browser_mode: str
+    browser_launch_available: bool
     api_key_configured: bool
     storage: str = "SQLite"
+
+
+class BrowserLaunchResponse(BaseModel):
+    status: str
+    message: str
 
 
 class HealthResponse(BaseModel):
     status: str = "ok"
     demo_mode: bool
     browser_available: bool
-

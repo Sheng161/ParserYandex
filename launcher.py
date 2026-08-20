@@ -28,7 +28,7 @@ def ensure_env() -> tuple[str, bool]:
     key = generate_api_key()
     template = (
         f"PARSER_API_KEY={key}\n"
-        "PARSER_DEMO_MODE=true\n"
+        "PARSER_DEMO_MODE=false\n"
         "PARSER_HEADLESS=false\n"
         "PARSER_HOST=127.0.0.1\n"
         "PARSER_PORT=8000\n"
